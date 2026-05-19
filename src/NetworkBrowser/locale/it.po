@@ -4,7 +4,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: enigma2 - networkbrowser\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-04-10 01:01+0200\n"
+"POT-Creation-Date: 2026-04-08 10:12+0200\n"
 "PO-Revision-Date: 2009-10-29 14:01+0100\n"
 "Last-Translator:  Alexwilmac\n"
 "Language: \n"
@@ -18,6 +18,7 @@ msgstr ""
 "X-Poedit-Basepath: /home/dario/Plugins/networkbrowser\n"
 "X-Poedit-SearchPath-0: /home/dario/Plugins/networkbrowser\n"
 
+#: ../MountEdit.py:345
 msgid ""
 "A mount entry with this name already exists!\n"
 "Update existing entry and continue?\n"
@@ -25,12 +26,15 @@ msgstr ""
 "Voce di mount già esistente!\n"
 "Aggiornarla con la configurazione corrente e continuare?\n"
 
+#: ../MountEdit.py:129
 msgid "AUTOFS (mount as needed)"
 msgstr "AUTOFS (monta quando serve)"
 
+#: ../MountEdit.py:234
 msgid "Active"
 msgstr "Attivo"
 
+#: ../MountView.py:63
 msgid ""
 "Active/\n"
 "Inactive"
@@ -38,18 +42,23 @@ msgstr ""
 "Attivo\n"
 "Inattivo"
 
+#: ../MountManager.py:117
 msgid "Add a new NFS or CIFS mount point to your Receiver."
 msgstr "Aggiunge un nuovo punto di mount di tipo NFS o CIFS"
 
+#: ../MountManager.py:117
 msgid "Add new network mount point"
 msgstr "Aggiunta di un nuovo punto di mount della rete"
 
+#: ../plugin.py:59
 msgid "Adding schedule..."
 msgstr "Aggiungo una programmazione..."
 
+#: ../MountView.py:159
 msgid "Are you sure you want to remove your network mount ?"
 msgstr "Sei sicuro di voler rimuovere questo punto di mount?"
 
+#: ../MountEdit.py:347
 msgid ""
 "Are you sure you want to save this network mount?\n"
 "\n"
@@ -57,129 +66,177 @@ msgstr ""
 "Salvo questo punto di mount?\n"
 "\n"
 
+#: ../plugin.py:140
 msgid "Attempt to mount shares again"
 msgstr "Tenta di montare nuovamente le condivisioni di rete"
 
+#: ../plugin.py:140
 msgid "Attempt to recover lost mounts (in background)"
 msgstr "Tenta di recuperare punti di mount persi (in sottofondo)"
 
+#: ../NetworkBrowser.py:216
 msgid "Browse network neighbourhood"
 msgstr "Sfogliare Risorse di rete"
 
+#: ../MountEdit.py:135
 msgid "CIFS share"
 msgstr "Condivisione CIFS"
 
+#: ../MountEdit.py:79 ../MountManager.py:213 ../NetworkBrowser.py:787
 msgid "Cancel"
 msgstr "Annulla"
 
+#: ../MountManager.py:120
 msgid "Change hostname"
 msgstr "Cambia il nome dell'Host"
 
+#: ../MountManager.py:120
 msgid "Change the hostname of your Receiver."
 msgstr "Cambia il nome host del tuo ricevitore"
 
+#: ../MountManager.py:69 ../MountView.py:65 ../NetworkBrowser.py:136
+#: ../UserDialog.py:97 ../UserManager.py:51
 msgid "Close"
 msgstr "Chiudere"
 
+#: ../UserManager.py:53
 msgid "Delete"
 msgstr "Cancellare"
 
+#: ../MountView.py:66
 msgid "Delete mount"
 msgstr "Canc. il mount"
 
+#: ../NetworkBrowser.py:653
 msgid "Delete stored username and password"
 msgstr ""
 
+#: ../MountView.py:120
 msgid "Dir:"
 msgstr "Dir: "
 
+#: ../NetworkBrowser.py:696
 msgid "Do you want to enter a username and password for this host?"
 msgstr "Utilizzare nome Utente e Password per questo Host?"
 
+#: ../NetworkBrowser.py:652
 msgid "Edit username and password"
 msgstr ""
 
+#: ../MountEdit.py:131
 msgid "Enigma2 (mount using enigma2)"
 msgstr "Enigma2 (monta usando Enigma2)"
 
+#: ../MountEdit.py:132
 msgid "Enigma2 old format (mount using linux)"
 msgstr "Enigma2 vecchio formato (monta usando Linux)"
 
+#: ../NetworkBrowser.py:819
 msgid "Enter IP to scan..."
 msgstr "Inserire IP da ricercare..."
 
+#: ../MountManager.py:157
 msgid "Enter new hostname for your Receiver"
 msgstr "Inserisci un nuovo nome per il tuo ricevitore"
 
+#: ../MountEdit.py:280
 msgid "Enter options:"
 msgstr "Inserire le opzioni: "
 
+#: ../MountEdit.py:284 ../UserDialog.py:147
 msgid "Enter password:"
 msgstr "Inserire una password: "
 
+#: ../MountEdit.py:278
 msgid "Enter share directory:"
 msgstr "Inserire cartella condivisa: "
 
+#: ../MountEdit.py:276
 msgid "Enter share name:"
 msgstr "Inserire il nome della condivisione: "
 
+#: ../UserDialog.py:100
 msgid "Enter user and password for host: "
 msgstr "Inserire Utente e Password per l'Host: "
 
+#: ../MountEdit.py:282 ../UserDialog.py:145
 msgid "Enter username:"
 msgstr "Inserire nome Utente: "
 
+#: ../NetworkBrowser.py:139
 msgid "Expert"
 msgstr "Avanzato"
 
+#: ../MountEdit.py:130
 msgid "FSTAB (mount at boot)"
 msgstr "FSTAB (monta all'avvio)"
 
+#: ../MountManager.py:183
 msgid "Finished restarting your network"
 msgstr "Riavvio rete terminato"
 
+#: ../NetworkBrowser.py:651
 msgid "Host actions"
 msgstr ""
 
+#: ../NetworkBrowser.py:804
 msgid "IP Address"
 msgstr "Indirizzo IP"
 
+#: ../MountView.py:119
 msgid "IP:"
 msgstr "IP:"
 
+#: ../MountEdit.py:236
 msgid "Local share name"
 msgstr "Nome condivisione locale"
 
+#: ../plugin.py:133 ../plugin.py:139
 msgid "Manage network shares"
 msgstr "Gestisce le condivisioni di rete"
 
+#: ../plugin.py:139
 msgid "Manage your network shares..."
 msgstr "Gestisce le condivisioni di rete..."
 
+#: ../MountManager.py:71 ../plugin.py:140
 msgid "Mount Again"
 msgstr "Monta di nuovo"
 
+#: ../MountManager.py:105 ../plugin.py:120 ../plugin.py:133 ../plugin.py:139
 msgid "Mount Manager"
 msgstr "Gestore mount"
 
+#: ../MountView.py:50
 msgid "Mount Viewer"
 msgstr "Vedi punti di mount"
 
+#: ../plugin.py:140
 msgid "Mount again"
 msgstr "Monta di nuovo"
 
+#: ../MountView.py:62
 msgid "Mount informations"
 msgstr "Informazioni mount"
 
+#: ../NetworkBrowser.py:137
+#, fuzzy
+msgid "Mount manager"
+msgstr "Gestore mount"
+
+#: ../MountEdit.py:246
 msgid "Mount options"
 msgstr "Opzioni mount"
 
+#: ../MountEdit.py:238
 msgid "Mount type"
 msgstr "Tipo mount"
 
+#: ../MountEdit.py:232
 msgid "Mount using"
 msgstr "Monta usando..."
 
+#: ../MountView.py:61
 msgid ""
 "Mounted/\n"
 "Unmounted"
@@ -187,157 +244,215 @@ msgstr ""
 "Montata\n"
 "Non montato"
 
+#: ../plugin.py:50
 msgid "Mounting network shares..."
 msgstr "Monto le condivisioni..."
 
+#: ../MountManager.py:118
 msgid "Mountpoints management"
 msgstr "Gestione dei punti di mount"
 
+#: ../MountEdit.py:99
 msgid "Mounts editor"
 msgstr "Editor mount"
 
+#: ../MountEdit.py:136
 msgid "NFS share"
 msgstr "Condivisione NFS"
 
+#: ../plugin.py:43 ../plugin.py:113 ../plugin.py:132 ../plugin.py:138
 msgid "Network Browser"
 msgstr "Sfoglia la rete"
 
+#: ../NetworkBrowser.py:318
 msgid "Nmap is required for network scanning but was not found on this system."
 msgstr ""
 
+#: ../NetworkBrowser.py:272 ../NetworkBrowser.py:274
 msgid "No network devices found!"
 msgstr "Nessun apparato di rete trovato!"
 
+#: ../MountEdit.py:251 ../UserDialog.py:136
 msgid "Password"
 msgstr "Password"
 
+#: ../MountEdit.py:411
 msgid "Please wait for activation of your network mount..."
 msgstr "Attendere attivazione mount di rete..."
 
+#: ../MountView.py:170
 msgid "Please wait while removing your network mount..."
 msgstr "Attendere: rimozione mount di rete in corso..."
 
+#: ../NetworkBrowser.py:362 ../NetworkBrowser.py:369
 msgid "Please wait while the network scan is running..."
 msgstr ""
 
+#: ../NetworkBrowser.py:364
 msgid ""
 "Please wait while the network scan is running...\n"
 "Multiple scan passes are used to improve detection."
 msgstr ""
 
+#: ../NetworkBrowser.py:371
 #, python-format
 msgid ""
 "Please wait while the network scan is running...\n"
 "Scan pass %d/%d"
 msgstr ""
 
+#: ../MountEdit.py:373
 msgid "Please wait while updating your network mount..."
 msgstr "Attendere aggiornamento mount di rete..."
 
+#: ../MountManager.py:170
 msgid "Please wait while your network is restarting..."
 msgstr "Attendere: riavvio della rete in corso..."
 
+#: ../MountEdit.py:78
 msgid "Press OK to activate the settings."
 msgstr "Ok -> Attivare la configurazione."
 
+#: ../NetworkBrowser.py:630 ../NetworkBrowser.py:631
 msgid "Press OK to collapse this host"
 msgstr "Ok -> Raggruppa questo host."
 
+#: ../UserManager.py:52
 msgid "Press OK to edit selected settings."
 msgstr "Ok -> Modifica configurazione selezionata."
 
+#: ../MountView.py:64
 msgid "Press OK to edit the settings."
 msgstr "Ok -> Modifica configurazione."
 
+#: ../NetworkBrowser.py:633 ../NetworkBrowser.py:634
 msgid "Press OK to expand this host"
 msgstr "Ok -> Espande l'host."
 
+#: ../NetworkBrowser.py:620
 msgid "Press OK to mount this share!"
 msgstr "Ok -> Esegue il mount della condivisione!"
 
+#: ../NetworkBrowser.py:140
 msgid "Press OK to mount!"
 msgstr "Ok -> Eseguire il mount!"
 
+#: ../UserDialog.py:96
 msgid "Press OK to save settings."
 msgstr "Ok -> Salvare configurazione."
 
+#: ../MountManager.py:77
 msgid "Press OK to select."
 msgstr "Ok -> Selezionare."
 
+#: ../MountManager.py:232
 msgid "Re-mount network shares every (in hours)"
 msgstr "Ogni quante ore rieffettuerò il montaggio delle condivisioni di rete?"
 
+#: ../MountManager.py:269
 msgid "Really close without saving settings?"
 msgstr "Davvero vuoi chiudere senza salvare le impostazioni?"
 
+#: ../NetworkBrowser.py:138
 msgid "Rescan"
 msgstr "Ripeti la ricerca"
 
+#: ../MountEdit.py:80 ../MountManager.py:214
 msgid "Save"
 msgstr "Salva"
 
+#: ../NetworkBrowser.py:788
 msgid "Scan NFS share"
 msgstr "Ric. cond. NFS"
 
+#: ../NetworkBrowser.py:789
 msgid "Scan range"
 msgstr "Intervallo ricerca"
 
+#: ../MountManager.py:230 ../MountManager.py:238
 msgid "Schedule MountAgain"
 msgstr "Programma il ri-montaggio"
 
+#: ../MountManager.py:121
 msgid "Schedule a auto remount of your network shares."
 msgstr "Programma un nuovo montaggio delle condivisioni di rete."
 
+#: ../plugin.py:132 ../plugin.py:138
 msgid "Search for network shares"
 msgstr "Ricerca condivisioni di rete"
 
+#: ../plugin.py:138
 msgid "Search for network shares..."
 msgstr "Ricerca condivisioni di rete..."
 
+#: ../NetworkBrowser.py:263 ../NetworkBrowser.py:265
 msgid "Searching your network. Please wait..."
 msgstr "Ricerca sulla rete in corso. Attendere..."
 
+#: ../MountEdit.py:240
 msgid "Server IP"
 msgstr "Server IP"
 
+#: ../MountEdit.py:242
 msgid "Server share"
 msgstr "Condivisione Server"
 
+#: ../MountManager.py:121 ../MountManager.py:205
 msgid "Setup Mount Again"
 msgstr "Imposta i rimontaggi"
 
+#: ../NetworkBrowser.py:672
 msgid "Stored username and password deleted for this host."
 msgstr ""
 
+#: ../MountEdit.py:244
 msgid "Use as HDD replacement"
 msgstr "Usare in sostituzione HDD"
 
+#: ../MountManager.py:119
 msgid "User management"
 msgstr "Gestione Utenti"
 
+#: ../UserManager.py:61
 msgid "Usermanager"
 msgstr "Gestione Utenti"
 
+#: ../MountEdit.py:249 ../UserDialog.py:134
 msgid "Username"
 msgstr "Nome Utente"
 
+#: ../MountManager.py:118
 msgid "View, edit or delete mountpoints on your Receiver."
 msgstr "Esamina, modifica o cancella i punti di mount."
 
+#: ../MountManager.py:119
 msgid "View, edit or delete usernames and passwords for your network."
 msgstr "Esamina, modifica o elimina nome Utente e Password per la rete."
 
+#: ../MountEdit.py:343
+#, fuzzy
+msgid ""
+"You have changed the share name!\n"
+"Update existing entry and continue?\n"
+msgstr ""
+"Voce di mount già esistente!\n"
+"Aggiornarla con la configurazione corrente e continuare?\n"
+
+#: ../NetworkBrowser.py:314
 #, python-format
 msgid ""
 "Your network interface %s is not properly configured, so a network scan cannot be done.\n"
 "Please configure the interface and try again."
 msgstr ""
 
+#: ../MountEdit.py:424
 msgid "Your network mount has been activated."
 msgstr "Mount di rete attivato."
 
+#: ../MountView.py:194
 msgid "Your network mount has been removed."
 msgstr "Mount di rete rimosso."
 
+#: ../MountEdit.py:385
 msgid "Your network mount has been updated."
 msgstr "Mount di rete aggiornato."
