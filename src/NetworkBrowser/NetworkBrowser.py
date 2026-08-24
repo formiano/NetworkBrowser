@@ -11,6 +11,7 @@ from Components.ActionMap import ActionMap
 from Components.Sources.List import List
 from Components.Sources.StaticText import StaticText
 from Components.Network import iNetwork
+from Components.NetworkCore import discoveryManager
 from Components.config import getConfigListEntry, ConfigIP
 from Components.ConfigList import ConfigListScreen
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS, SCOPE_ACTIVE_SKIN, fileExists
@@ -128,6 +129,7 @@ class NetworkBrowser(Screen):
 		self.nmapScanCount = 3
 		self.nmapSingleScanCount = 1
 		self.forceNfsHosts = set()
+		self.hostProtocols = {}
 		self.nmapScanIndex = 0
 		self.nmapScanResults = []
 		self.nmapBuffer = ""
@@ -199,14 +201,11 @@ class NetworkBrowser(Screen):
 		self["shortcuts"].setEnabled(False)
 		self.expanded = []
 		self.forceNfsHosts = set()
+		self.hostProtocols = {}
 		self.setStatus('update')
 		self.mounts = iAutoMount.getMountsList()
 		self["infotext"].setText("")
-		self.vc = valid_cache(self.cache_file, self.cache_ttl)
-		if self.cache_ttl > 0 and self.vc != 0:
-			self.process_NetworkIPs()
-		else:
-			self.Timer.start(3000)
+		self.process_NetworkIPs()
 
 	def TimerFire(self):
 		self.Timer.stop()
@@ -241,6 +240,7 @@ class NetworkBrowser(Screen):
 		elif result[1] == "nfs":
 			hostip = result[0]
 			self.forceNfsHosts.add(hostip)
+			self.hostProtocols[hostip] = {"nfs", "smb"}
 			self.mergeNetworkEntries([['host', hostip, hostip, '00:00:00:00:00:00', hostip, 'Master Browser']])
 			if hostip not in self.expanded:
 				self.expanded.append(hostip)
@@ -295,35 +295,50 @@ class NetworkBrowser(Screen):
 		return None, None
 
 	def process_NetworkIPs(self):
-		self.inv_cache = 0
-		self.vc = valid_cache(self.cache_file, self.cache_ttl)
-		if self.cache_ttl > 0 and self.vc != 0:
-			print('[Networkbrowser] Loading network cache from ', self.cache_file)
-			try:
-				self.networklist = load_cache(self.cache_file)
-			except Exception:
-				self.inv_cache = 1
-		if self.cache_ttl == 0 or self.inv_cache == 1 or self.vc == 0:
-			print('[Networkbrowser] Getting fresh network list')
-			self.networklist = []
-			if fileExists(self.nmapCommand):
-				strGateway, strIP = self.makeStrIP()
-				if strIP:
-					self.startNmapScan(strIP, self.nmapScanCount)
-				else:
-					self.session.open(MessageBox, _("Your network interface %s is not properly configured, so a network scan cannot be done.\nPlease configure the interface and try again.") % self.iface, type=MessageBox.TYPE_ERROR)
-					self.setStatus('error')
-					self["shortcuts"].setEnabled(True)
-			else:
-				self.session.open(MessageBox, _("Nmap is required for network scanning but was not found on this system."), type=MessageBox.TYPE_ERROR)
-				self.setStatus('error')
-				self["shortcuts"].setEnabled(True)
+		print('[Networkbrowser] Getting network hosts from DiscoveryManager')
+		self.networklist = []
+		self.hostProtocols = {}
+
+		discoveryManager.start()
+		discoveryManager.rescan(self.discoveryScanFinished)
+
+	def discoveryScanFinished(self, ok):
+		print('[Networkbrowser] DiscoveryManager rescan finished:', ok)
+
+		self.networklist = []
+		self.hostProtocols = {}
+
+		for host in discoveryManager.getHosts():
+			address = host.get("address")
+			if not address:
+				continue
+
+			protocols = {
+				protocol
+				for protocol in host.get("protocols", ())
+				if protocol in ("nfs", "smb")
+			}
+			if not protocols:
+				continue
+
+			hostname = (host.get("hostname") or address).strip()
+
+			self.hostProtocols[address] = protocols
+			self.networklist.append([
+				"host",
+				hostname,
+				address,
+				"00:00:00:00:00:00",
+				address,
+				"DiscoveryManager",
+			])
+
+		if self.networklist:
+			self.updateHostsList()
 		else:
-			if len(self.networklist) > 0:
-				self.updateHostsList()
-			else:
-				self.setStatus('error')
-			self["shortcuts"].setEnabled(True)
+			self.setStatus('error')
+
+		self["shortcuts"].setEnabled(True)
 
 	def startNmapScan(self, target, scanCount=None):
 		self.nmapTarget = target
@@ -448,12 +463,13 @@ class NetworkBrowser(Screen):
 			self.setStatus('error')
 		self["shortcuts"].setEnabled(True)
 
-	def getNetworkShares(self, hostip, hostname, devicetype):
+	def getNetworkShares(self, hostip, hostname, protocols):
 		sharelist = []
 		self.sharecache_file = None
-		self.sharecache_file = '/etc/enigma2/' + hostname.strip() + '.cache'  # Path to cache directory
+		self.sharecache_file = '/etc/enigma2/' + hostname.strip() + '.cache'
 		username = ""
 		password = ""
+
 		if os_path.exists(self.sharecache_file):
 			print('[Networkbrowser] Loading userinfo from ', self.sharecache_file)
 			try:
@@ -463,27 +479,61 @@ class NetworkBrowser(Screen):
 			except Exception:
 				pass
 
-		if devicetype == 'unix':
+		if "nfs" in protocols:
 			nfslist = netscan.nfsShare(hostip, hostname)
 			for x in nfslist:
 				if len(x) == 6:
 					sharelist.append(x)
-		cmd = "/usr/bin/smbclient -m SMB3 -g -N -U Guest -L {0}".format(hostip).split()
-		if username and password:
-			cmd = ["/usr/bin/smbclient", "-m SMB3", "-g", "-U", username, "-L", hostip, "\\\\IPC\\"]
-		try:
-			p = subprocess.Popen(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
+
+		if "smb" in protocols:
+			cmd = "/usr/bin/smbclient -m SMB3 -g -N -U Guest -L {0}".format(hostip).split()
 			if username and password:
-				p.stdin.write(password + '\n')
-				p.stdin.flush()
-			(out, err) = p.communicate()
-			for line in out.split('\n'):
-				item = line.split('|')
-				if len(item) == 3 and item[0] == "Disk" and not item[1].endswith("$"):
-					sharelist.append(["smbShare", hostname, hostip, item[1], item[0], item[2]])
-		except OSError as e:
-			print("Running " + str(cmd) + " failed with:" + str(e))
-			pass
+				cmd = [
+					"/usr/bin/smbclient",
+					"-m",
+					"SMB3",
+					"-g",
+					"-U",
+					username,
+					"-L",
+					hostip,
+					"\\\\IPC\\",
+				]
+
+			try:
+				p = subprocess.Popen(
+					cmd,
+					stderr=subprocess.PIPE,
+					stdout=subprocess.PIPE,
+					stdin=subprocess.PIPE,
+					text=True,
+				)
+
+				if username and password:
+					p.stdin.write(password + '\n')
+					p.stdin.flush()
+
+				out, err = p.communicate()
+
+				for line in out.split('\n'):
+					item = line.split('|')
+					if (
+						len(item) == 3
+						and item[0] == "Disk"
+						and not item[1].endswith("$")
+					):
+						sharelist.append([
+							"smbShare",
+							hostname,
+							hostip,
+							item[1],
+							item[0],
+							item[2],
+						])
+
+			except OSError as e:
+				print("Running " + str(cmd) + " failed with:" + str(e))
+
 		return sharelist
 
 	def updateHostsList(self):
@@ -522,12 +572,22 @@ class NetworkBrowser(Screen):
 			self.network[x[2]].append((NetworkDescriptor(name=x[1], description=x[2]), x))
 		list(self.network.keys()).sort()
 		for x in list(self.network.keys()):
-			if x in self.forceNfsHosts or self.network[x][0][1][3] == '00:00:00:00:00:00':
-				self.device = 'unix'
-			else:
-				self.device = 'windows'
+			protocols = self.hostProtocols.get(x)
+
+			# Compatibility only for hosts inserted by the legacy Expert scan.
+			# Hosts from DiscoveryManager always carry explicit protocols.
+			if protocols is None:
+				if x in self.forceNfsHosts or self.network[x][0][1][3] == '00:00:00:00:00:00':
+					protocols = {"nfs", "smb"}
+				else:
+					protocols = {"smb"}
+
 			if x in self.expanded:
-				networkshares = self.getNetworkShares(x, self.network[x][0][1][1].strip(), self.device)
+				networkshares = self.getNetworkShares(
+					x,
+					self.network[x][0][1][1].strip(),
+					protocols,
+				)
 				hostentry = self.network[x][0][1]
 				name = hostentry[2] + " ( " + hostentry[1].strip() + " )"
 				if os_path.exists(resolveFilename(SCOPE_ACTIVE_SKIN, "networkbrowser/host.png")):
