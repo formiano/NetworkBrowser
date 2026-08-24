@@ -236,7 +236,7 @@ class NetworkBrowser(Screen):
 		self.networklist = []
 		self.hostProtocols = {}
 
-		for host in discoveryManager.getHosts():
+		for host in discoveryManager.hosts.values():
 			address = host.get("address")
 			if not address:
 				continue
