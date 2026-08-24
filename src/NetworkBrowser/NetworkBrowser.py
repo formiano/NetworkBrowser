@@ -2,11 +2,9 @@
 # for localized messages
 from __future__ import absolute_import
 from .__init__ import _
-from enigma import eConsoleAppContainer
 from Screens.Screen import Screen
 from Screens.MessageBox import MessageBox
 from Screens.ChoiceBox import ChoiceBox
-from Screens.Processing import Processing
 from Components.ActionMap import ActionMap
 from Components.Sources.List import List
 from Components.Sources.StaticText import StaticText
@@ -14,7 +12,7 @@ from Components.Network import iNetwork
 from Components.NetworkCore import discoveryManager
 from Components.config import getConfigListEntry, ConfigIP
 from Components.ConfigList import ConfigListScreen
-from Tools.Directories import resolveFilename, SCOPE_PLUGINS, SCOPE_ACTIVE_SKIN, fileExists
+from Tools.Directories import resolveFilename, SCOPE_PLUGINS, SCOPE_ACTIVE_SKIN
 from Tools.LoadPixmap import LoadPixmap
 from os import path as os_path, remove
 from pickle import load
@@ -92,18 +90,7 @@ class NetworkBrowser(Screen):
 		self.mounts = None
 		self.onChangedEntry = []
 		self.expanded = []
-		self.nmapConsole = eConsoleAppContainer()
-		self.nmapConsole.dataAvail.append(self.nmapDataAvail)
-		self.nmapConsole.appClosed.append(self.nmapAppClosed)
-		self.nmapMessageBox = None
-		self.nmapCommand = "/usr/bin/nmap"
-		self.nmapScanCount = 3
-		self.nmapSingleScanCount = 1
 		self.hostProtocols = {}
-		self.nmapScanIndex = 0
-		self.nmapScanResults = []
-		self.nmapBuffer = ""
-		self.nmapTarget = None
 
 		self["key_red"] = StaticText(_("Close"))
 		self["key_green"] = StaticText(_("Mount manager"))
@@ -147,19 +134,6 @@ class NetworkBrowser(Screen):
 		return None
 
 	def cleanup(self):
-		try:
-			self.nmapConsole.dataAvail.remove(self.nmapDataAvail)
-		except Exception:
-			pass
-		try:
-			self.nmapConsole.appClosed.remove(self.nmapAppClosed)
-		except Exception:
-			pass
-		try:
-			self.nmapConsole.kill()
-		except Exception:
-			pass
-		self.closeNmapMessageBox()
 		iAutoMount.stopMountConsole()
 		iNetwork.stopRestartConsole()
 		iNetwork.stopGetInterfacesConsole()
@@ -187,28 +161,39 @@ class NetworkBrowser(Screen):
 		self.session.openWithCallback(self.scanIPclosed, ScanIP)
 
 	def scanIPclosed(self, result):
-		if not result[0]:
-			return
-		if result[1] == "address":
-			print("[Networkbrowser] got IP:", result[0])
-			target = result[0].strip()
-			if '/' in target:
-				scanCount = self.nmapSingleScanCount if target.count('.') == 3 and target.split('/')[-1] == '32' else self.nmapScanCount
-			else:
-				scanCount = self.nmapSingleScanCount
-			self.startNmapScan(target, scanCount)
-			return
-		elif result[1] == "nfs":
-			hostip = result[0]
-			self.hostProtocols[hostip] = {"nfs", "smb"}
-			self.mergeNetworkEntries([['host', hostip, hostip, '00:00:00:00:00:00', hostip, 'Master Browser']])
-			if hostip not in self.expanded:
-				self.expanded.append(hostip)
-			self.updateNetworkList()
+		if not result or not result[0]:
 			return
 
-		if len(self.networklist) > 0:
-			self.updateHostsList()
+		hostip = result[0].strip()
+		protocol = result[1]
+
+		if protocol not in ("nfs", "smb"):
+			return
+
+		print("[Networkbrowser] Adding manual %s host: %s" % (protocol.upper(), hostip))
+
+		self.hostProtocols.setdefault(hostip, set()).add(protocol)
+
+		if self.networklist is None:
+			self.networklist = []
+
+		if not any(
+			entry[0] == "host" and entry[2] == hostip
+			for entry in self.networklist
+		):
+			self.networklist.append([
+				"host",
+				hostip,
+				hostip,
+				"00:00:00:00:00:00",
+				hostip,
+				"Manual",
+			])
+
+		if hostip not in self.expanded:
+			self.expanded.append(hostip)
+
+		self.updateHostsList()
 
 	def setStatus(self, status=None):
 		if status:
@@ -237,20 +222,6 @@ class NetworkBrowser(Screen):
 			for cb in self.onChangedEntry:
 				cb(name, desc)
 
-	def makeStrIP(self):
-		self.IP = iNetwork.getAdapterAttribute(self.iface, "ip")
-		self.netmask = iNetwork.getAdapterAttribute(self.iface, "netmask")
-		self.gateway = iNetwork.getAdapterAttribute(self.iface, "gateway")
-		if (
-			self.IP and self.netmask and self.gateway
-			and len(self.IP) == 4 and len(self.netmask) == 4 and len(self.gateway) == 4
-			and sum(self.IP) and sum(self.netmask) and sum(self.gateway)
-		):
-			strCIDR = str(sum((bin(x).count('1') for x in self.netmask)))
-			strIP = '.'.join((str(ip & mask) for ip, mask in zip(self.IP, self.netmask))) + "/" + strCIDR
-			strGateway = ".".join(map(str, self.gateway))
-			return strGateway, strIP
-		return None, None
 
 	def process_NetworkIPs(self):
 		print('[Networkbrowser] Getting network hosts from DiscoveryManager')
@@ -298,127 +269,6 @@ class NetworkBrowser(Screen):
 
 		self["shortcuts"].setEnabled(True)
 
-	def startNmapScan(self, target, scanCount=None):
-		self.nmapTarget = target
-		self.nmapCurrentScanCount = scanCount if scanCount is not None else self.nmapScanCount
-		self.nmapScanIndex = 0
-		self.nmapScanResults = []
-		self.nmapBuffer = ""
-		self.showNmapMessageBox()
-		self.runNextNmapScan()
-
-	def runNextNmapScan(self):
-		if self.nmapScanIndex >= self.nmapCurrentScanCount:
-			self.finishNmapScan()
-			return
-		self.nmapBuffer = ""
-		scanNumber = self.nmapScanIndex + 1
-		argv = [self.nmapCommand, "-n", "-sn", "-oX", "-", self.nmapTarget]
-		print("[Networkbrowser] Executing nmap scan %d/%d: '%s'." % (scanNumber, self.nmapCurrentScanCount, " ".join(argv)))
-		self.nmapScanIndex = scanNumber
-		self.updateNmapMessageBox()
-		if self.nmapConsole.execute(*argv):
-			print('[Networkbrowser] Failed to start nmap scan task.')
-			self.finishNmapScan()
-
-	def nmapDataAvail(self, data):
-		data = data.decode("UTF-8", "ignore") if isinstance(data, bytes) else str(data)
-		self.nmapBuffer += data
-
-	def nmapAppClosed(self, retval):
-		if retval not in (0, None):
-			print('[Networkbrowser] Nmap scan exited with status %s.' % retval)
-		self.nmapScanResults.extend(self.parseNmapResult(self.nmapBuffer))
-		self.runNextNmapScan()
-
-	def showNmapMessageBox(self):
-		message = _("Please wait while the network scan is running...")
-		if self.nmapCurrentScanCount > 1:
-			message = _("Please wait while the network scan is running...\nMultiple scan passes are used to improve detection.")
-		Processing.instance.setDescription(message)
-		Processing.instance.showProgress(endless=True)
-
-	def updateNmapMessageBox(self):
-		message = _("Please wait while the network scan is running...")
-		if self.nmapCurrentScanCount > 1:
-			message = _("Please wait while the network scan is running...\nScan pass %d/%d") % (self.nmapScanIndex, self.nmapCurrentScanCount)
-		Processing.instance.setDescription(message)
-
-	def closeNmapMessageBox(self):
-		Processing.instance.hideProgress()
-
-	def extractNmapXml(self, result):
-		result = result.decode("UTF-8", "ignore") if isinstance(result, bytes) else str(result)
-		start = result.find('<?xml')
-		end = result.rfind('</nmaprun>')
-		if start == -1 or end == -1:
-			return None
-		end += len('</nmaprun>')
-		return result[start:end]
-
-	def parseNmapResult(self, result):
-		import xml.dom.minidom
-
-		xml_data = self.extractNmapXml(result)
-		if not xml_data:
-			print('[Networkbrowser] Failed to extract nmap XML output.')
-			return []
-		try:
-			dom = xml.dom.minidom.parseString(xml_data)
-		except Exception as err:
-			print('[Networkbrowser] Failed to parse nmap scan result: %s' % err)
-			return []
-		scan_result = []
-		for dhost in dom.getElementsByTagName('host'):
-			status_nodes = dhost.getElementsByTagName('status')
-			if status_nodes and status_nodes[0].getAttribute('state') != 'up':
-				continue
-			address_nodes = dhost.getElementsByTagName('address')
-			if not address_nodes:
-				continue
-			host = ''
-			mac = '00:00:00:00:00:00'
-			for address_node in address_nodes:
-				addrtype = address_node.getAttribute('addrtype')
-				if addrtype in ('ipv4', '') and not host:
-					host = address_node.getAttribute('addr')
-				elif addrtype == 'mac':
-					mac = address_node.getAttribute('addr') or mac
-			if not host:
-				continue
-			hostname = host
-			hostnames = dhost.getElementsByTagName('hostname')
-			if hostnames:
-				name = hostnames[0].getAttribute('name')
-				if name:
-					hostname = name.split('.')[0]
-			scan_result.append(['host', str(hostname).upper(), str(host), str(mac)])
-		return scan_result
-
-	def mergeNetworkEntries(self, entries):
-		merged = {}
-		for entry in self.networklist + entries:
-			if len(entry) < 4:
-				continue
-			key = entry[2]
-			if key not in merged:
-				merged[key] = list(entry)
-				continue
-			current = merged[key]
-			if current[1] == current[2] and entry[1] != entry[2]:
-				current[1] = entry[1]
-			if (current[3] == '00:00:00:00:00:00' or not current[3]) and entry[3]:
-				current[3] = entry[3]
-		self.networklist = list(merged.values())
-
-	def finishNmapScan(self):
-		self.closeNmapMessageBox()
-		self.mergeNetworkEntries(self.nmapScanResults)
-		if len(self.networklist) > 0:
-			self.updateHostsList()
-		else:
-			self.setStatus('error')
-		self["shortcuts"].setEnabled(True)
 
 	def getNetworkShares(self, hostip, hostname, protocols):
 		sharelist = []
@@ -529,15 +379,7 @@ class NetworkBrowser(Screen):
 			self.network[x[2]].append((NetworkDescriptor(name=x[1], description=x[2]), x))
 		list(self.network.keys()).sort()
 		for x in list(self.network.keys()):
-			protocols = self.hostProtocols.get(x)
-
-			# Compatibility only for hosts inserted by the legacy Expert scan.
-			# Hosts from DiscoveryManager always carry explicit protocols.
-			if protocols is None:
-				if self.network[x][0][1][3] == '00:00:00:00:00:00':
-					protocols = {"nfs", "smb"}
-				else:
-					protocols = {"smb"}
+			protocols = self.hostProtocols.get(x, set())
 
 			if x in self.expanded:
 				networkshares = self.getNetworkShares(
@@ -802,8 +644,8 @@ class ScanIP(ConfigListScreen, Screen):
 		self.session = session
 
 		self["key_red"] = StaticText(_("Cancel"))
-		self["key_green"] = StaticText(_("Scan NFS share"))
-		self["key_yellow"] = StaticText(_("Scan range"))
+		self["key_green"] = StaticText(_("Add NFS host"))
+		self["key_yellow"] = StaticText(_("Add SMB host"))
 		self["summary_description"] = StaticText("")
 
 		self["actions"] = ActionMap(["SetupActions", "ColorActions"],
@@ -812,7 +654,7 @@ class ScanIP(ConfigListScreen, Screen):
 			"red": self.exit,
 			"cancel": self.exit,
 			"green": self.goNfs,
-			"yellow": self.goAddress,
+			"yellow": self.goSmb,
 		}, -1)
 
 		self.ipAddress = ConfigIP(default=[0, 0, 0, 0])
@@ -833,20 +675,20 @@ class ScanIP(ConfigListScreen, Screen):
 		self.setWindowTitle()
 
 	def setWindowTitle(self):
-		self.setTitle(_("Enter IP to scan..."))
+		self.setTitle(_("Enter host IP..."))
 		try:
 			self["summary_description"].text = self.getCurrentEntry()
 		except Exception:
 			print('[ScanIp] no "summary_description" available')
 
-	def goAddress(self):
+	def goSmb(self):
 		if self.ipAddress.getText() != "0.0.0.0":
-			self.close((self.ipAddress.getText(), "address"))
+			self.close((self.ipAddress.getText(), "smb"))
 		else:
-			self.exit
+			self.exit()
 
 	def goNfs(self):
 		if self.ipAddress.getText() != "0.0.0.0":
 			self.close((self.ipAddress.getText(), "nfs"))
 		else:
-			self.exit
+			self.exit()
