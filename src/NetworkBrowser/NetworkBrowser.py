@@ -2,7 +2,7 @@
 # for localized messages
 from __future__ import absolute_import
 from .__init__ import _
-from enigma import eTimer, eConsoleAppContainer
+from enigma import eConsoleAppContainer
 from Screens.Screen import Screen
 from Screens.MessageBox import MessageBox
 from Screens.ChoiceBox import ChoiceBox
@@ -16,10 +16,8 @@ from Components.config import getConfigListEntry, ConfigIP
 from Components.ConfigList import ConfigListScreen
 from Tools.Directories import resolveFilename, SCOPE_PLUGINS, SCOPE_ACTIVE_SKIN, fileExists
 from Tools.LoadPixmap import LoadPixmap
-from os import path as os_path, stat, mkdir, remove
-from time import time
-from stat import ST_MTIME
-from pickle import dump, load
+from os import path as os_path, remove
+from pickle import load
 import subprocess
 
 from . import netscan
@@ -33,31 +31,6 @@ def formatIp(ip):
 	if ip is None or len(ip) != 4:
 		return "0.0.0.0"
 	return "%d.%d.%d.%d" % (ip[0], ip[1], ip[2], ip[3])
-
-
-def write_cache(cache_file, cache_data):
-	#Does a cPickle dump
-	if not os_path.isdir(os_path.dirname(cache_file)):
-		try:
-			mkdir(os_path.dirname(cache_file))
-		except OSError:
-			print(os_path.dirname(cache_file), '[Networkbrowser] is a file')
-	fd = open(cache_file, 'wb')
-	dump(cache_data, fd, -1)
-	fd.close()
-
-
-def valid_cache(cache_file, cache_ttl):
-	#See if the cache file exists and is still living
-	try:
-		mtime = stat(cache_file)[ST_MTIME]
-	except Exception:
-		return 0
-	curr_time = time()
-	if (curr_time - mtime) > cache_ttl:
-		return 0
-	else:
-		return 1
 
 
 def load_cache(cache_file):
@@ -119,8 +92,6 @@ class NetworkBrowser(Screen):
 		self.mounts = None
 		self.onChangedEntry = []
 		self.expanded = []
-		self.cache_ttl = 604800  # Seconds cache is considered valid, 7 Days should be ok
-		self.cache_file = '/etc/enigma2/networkbrowser.cache'  # Path to cache directory
 		self.nmapConsole = eConsoleAppContainer()
 		self.nmapConsole.dataAvail.append(self.nmapDataAvail)
 		self.nmapConsole.appClosed.append(self.nmapAppClosed)
@@ -128,7 +99,6 @@ class NetworkBrowser(Screen):
 		self.nmapCommand = "/usr/bin/nmap"
 		self.nmapScanCount = 3
 		self.nmapSingleScanCount = 1
-		self.forceNfsHosts = set()
 		self.hostProtocols = {}
 		self.nmapScanIndex = 0
 		self.nmapScanResults = []
@@ -161,8 +131,6 @@ class NetworkBrowser(Screen):
 		self.onLayoutFinish.append(self.startRun)
 		self.onShown.append(self.setWindowTitle)
 		self.onClose.append(self.cleanup)
-		self.Timer = eTimer()
-		self.Timer.callback.append(self.TimerFire)
 
 	def GetNetworkInterfaces(self):
 		self.adapters = [(iNetwork.getFriendlyAdapterName(x), x) for x in iNetwork.getAdapterList()]
@@ -192,7 +160,6 @@ class NetworkBrowser(Screen):
 		except Exception:
 			pass
 		self.closeNmapMessageBox()
-		del self.Timer
 		iAutoMount.stopMountConsole()
 		iNetwork.stopRestartConsole()
 		iNetwork.stopGetInterfacesConsole()
@@ -200,16 +167,12 @@ class NetworkBrowser(Screen):
 	def startRun(self):
 		self["shortcuts"].setEnabled(False)
 		self.expanded = []
-		self.forceNfsHosts = set()
 		self.hostProtocols = {}
 		self.setStatus('update')
 		self.mounts = iAutoMount.getMountsList()
 		self["infotext"].setText("")
 		self.process_NetworkIPs()
 
-	def TimerFire(self):
-		self.Timer.stop()
-		self.process_NetworkIPs()
 
 	def setWindowTitle(self):
 		self.setTitle(_("Browse network neighbourhood"))
@@ -218,8 +181,6 @@ class NetworkBrowser(Screen):
 		self.session.open(AutoMountManager, None, self.skin_path)
 
 	def keyYellow(self):
-		if (os_path.exists(self.cache_file) is True):
-			remove(self.cache_file)
 		self.startRun()
 
 	def keyBlue(self):
@@ -239,17 +200,14 @@ class NetworkBrowser(Screen):
 			return
 		elif result[1] == "nfs":
 			hostip = result[0]
-			self.forceNfsHosts.add(hostip)
 			self.hostProtocols[hostip] = {"nfs", "smb"}
 			self.mergeNetworkEntries([['host', hostip, hostip, '00:00:00:00:00:00', hostip, 'Master Browser']])
 			if hostip not in self.expanded:
 				self.expanded.append(hostip)
-			write_cache(self.cache_file, self.networklist)
 			self.updateNetworkList()
 			return
 
 		if len(self.networklist) > 0:
-			write_cache(self.cache_file, self.networklist)
 			self.updateHostsList()
 
 	def setStatus(self, status=None):
@@ -456,7 +414,6 @@ class NetworkBrowser(Screen):
 	def finishNmapScan(self):
 		self.closeNmapMessageBox()
 		self.mergeNetworkEntries(self.nmapScanResults)
-		write_cache(self.cache_file, self.networklist)
 		if len(self.networklist) > 0:
 			self.updateHostsList()
 		else:
@@ -577,7 +534,7 @@ class NetworkBrowser(Screen):
 			# Compatibility only for hosts inserted by the legacy Expert scan.
 			# Hosts from DiscoveryManager always carry explicit protocols.
 			if protocols is None:
-				if x in self.forceNfsHosts or self.network[x][0][1][3] == '00:00:00:00:00:00':
+				if self.network[x][0][1][3] == '00:00:00:00:00:00':
 					protocols = {"nfs", "smb"}
 				else:
 					protocols = {"smb"}
