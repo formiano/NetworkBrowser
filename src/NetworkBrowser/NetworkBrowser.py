@@ -21,7 +21,6 @@ from stat import ST_MTIME
 from pickle import dump, load
 import subprocess
 
-from . import netscan
 from .MountManager import AutoMountManager
 from .AutoMount import iAutoMount
 from .MountEdit import AutoMountEdit
@@ -448,6 +447,44 @@ class NetworkBrowser(Screen):
 			self.setStatus('error')
 		self["shortcuts"].setEnabled(True)
 
+	def getNfsShares(self, hostip, hostname):
+		try:
+			output = subprocess.check_output(
+				["/usr/sbin/showmount", "-e", hostip],
+				stderr=subprocess.STDOUT,
+				text=True,
+				timeout=5,
+			)
+		except (OSError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as err:
+			print("[Networkbrowser] NFS share scan failed for %s: %s" % (hostip, err))
+			return []
+
+		sharelist = []
+		for line in output.splitlines():
+			line = line.strip()
+			if not line or line.startswith("Export list for "):
+				continue
+
+			parts = line.split(None, 1)
+			sharedir = parts[0]
+			sharedescription = parts[1].strip() if len(parts) > 1 else "world"
+
+			if sharedescription in ("*", "(everyone)"):
+				sharedescription = "world"
+			elif "," in sharedescription:
+				sharedescription = sharedescription.split(",", 1)[0]
+
+			sharelist.append([
+				"nfsShare",
+				hostname,
+				hostip,
+				sharedescription,
+				sharedir,
+				"",
+			])
+
+		return sharelist
+
 	def getNetworkShares(self, hostip, hostname, devicetype):
 		sharelist = []
 		self.sharecache_file = None
@@ -464,10 +501,7 @@ class NetworkBrowser(Screen):
 				pass
 
 		if devicetype == 'unix':
-			nfslist = netscan.nfsShare(hostip, hostname)
-			for x in nfslist:
-				if len(x) == 6:
-					sharelist.append(x)
+			sharelist.extend(self.getNfsShares(hostip, hostname))
 		cmd = "/usr/bin/smbclient -m SMB3 -g -N -U Guest -L {0}".format(hostip).split()
 		if username and password:
 			cmd = ["/usr/bin/smbclient", "-m SMB3", "-g", "-U", username, "-L", hostip, "\\\\IPC\\"]

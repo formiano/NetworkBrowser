@@ -17,7 +17,6 @@ PKG_CHECK_MODULES([ENIGMA2], [enigma2])
 AC_CONFIG_FILES([
 Makefile
 NetworkBrowser/Makefile
-NetworkBrowser/lib/Makefile
 ])
 
 AC_OUTPUT
