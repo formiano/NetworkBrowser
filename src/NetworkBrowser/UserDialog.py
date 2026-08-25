@@ -55,6 +55,8 @@ class UserDialog(ConfigListScreen, Screen):
 		<screen name="UserDialog" position="center,center" size="560,300" title="UserDialog">
 			<ePixmap pixmap="skin_default/buttons/red.png" position="0,0" size="140,40" alphatest="on" />
 			<widget source="key_red" render="Label" position="0,0" zPosition="1" size="140,40" font="Regular;20" halign="center" valign="center" backgroundColor="#9f1313" transparent="1" />
+			<ePixmap pixmap="skin_default/buttons/green.png" position="145,0" size="140,40" alphatest="on" />
+			<widget source="key_green" render="Label" position="145,0" zPosition="1" size="140,40" font="Regular;20" halign="center" valign="center" transparent="1" />
 			<widget name="config" position="5,50" size="550,200" zPosition="1" scrollbarMode="showOnDemand" />
 			<ePixmap pixmap="skin_default/div-h.png" position="0,270" zPosition="1" size="560,2" />
 			<widget source="introduction" render="Label" position="10,280" size="540,21" zPosition="10" font="Regular;21" halign="center" valign="center" backgroundColor="#25062748" transparent="1"/>
@@ -76,9 +78,13 @@ class UserDialog(ConfigListScreen, Screen):
 		self["actions"] = NumberActionMap(["SetupActions"],
 		{
 			"ok": self.ok,
-			"back": self.close,
 			"cancel": self.close,
+		}, -2)
+
+		self["color_actions"] = ActionMap(["ColorActions"],
+		{
 			"red": self.close,
+			"green": self.ok,
 		}, -2)
 
 		self["VirtualKB"] = ActionMap(["VirtualKeyboardActions"],
@@ -90,11 +96,13 @@ class UserDialog(ConfigListScreen, Screen):
 		ConfigListScreen.__init__(self, self.list, session=self.session)
 		self.createSetup()
 		self.onLayoutFinish.append(self.layoutFinished)
+
 		# Initialize Buttons
 		self["VKeyIcon"] = Boolean(False)
 		self["HelpWindow"] = Pixmap()
-		self["introduction"] = StaticText(_("Press OK to save settings."))
+		self["introduction"] = StaticText(_("Press OK or GREEN to save settings."))
 		self["key_red"] = StaticText(_("Close"))
+		self["key_green"] = StaticText(_("Save"))
 
 	def layoutFinished(self):
 		self.setTitle(_("Enter user and password for host: ") + self.hostinfo)
