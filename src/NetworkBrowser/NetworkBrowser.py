@@ -73,6 +73,13 @@ class NetworkDescriptor:
 
 
 class NetworkBrowser(Screen):
+	SMB_DIALECTS = (
+		("SMB3", "3.0"),
+		("SMB2", "2.0"),
+		("NT1", "1.0"),
+	)
+	SMB_FALLBACK_VERSION = "3.0"
+
 	skin = """
 		<screen name="NetworkBrowser" position="center,center" size="560,450" title="Network Neighbourhood">
 			<ePixmap pixmap="skin_default/buttons/red.png" position="0,0" size="140,40" alphatest="on" />
@@ -127,6 +134,7 @@ class NetworkBrowser(Screen):
 		self.nmapScanCount = 3
 		self.nmapSingleScanCount = 1
 		self.forceNfsHosts = set()
+		self.smbVersions = {}
 		self.nmapScanIndex = 0
 		self.nmapScanResults = []
 		self.nmapBuffer = ""
@@ -198,6 +206,7 @@ class NetworkBrowser(Screen):
 		self["shortcuts"].setEnabled(False)
 		self.expanded = []
 		self.forceNfsHosts = set()
+		self.smbVersions = {}
 		self.setStatus('update')
 		self.mounts = iAutoMount.getMountsList()
 		self["infotext"].setText("")
@@ -487,37 +496,90 @@ class NetworkBrowser(Screen):
 
 	def getNetworkShares(self, hostip, hostname, devicetype):
 		sharelist = []
-		self.sharecache_file = None
-		self.sharecache_file = '/etc/enigma2/' + hostname.strip() + '.cache'  # Path to cache directory
+		self.sharecache_file = '/etc/enigma2/' + hostname.strip() + '.cache'
 		username = ""
 		password = ""
+
 		if os_path.exists(self.sharecache_file):
 			print('[Networkbrowser] Loading userinfo from ', self.sharecache_file)
 			try:
 				self.hostdata = load_cache(self.sharecache_file)
-				username = self.hostdata['username']
-				password = self.hostdata['password']
+				username = self.hostdata.get('username', '')
+				password = self.hostdata.get('password', '')
 			except Exception:
 				pass
 
 		if devicetype == 'unix':
 			sharelist.extend(self.getNfsShares(hostip, hostname))
-		cmd = "/usr/bin/smbclient -m SMB3 -g -N -U Guest -L {0}".format(hostip).split()
-		if username and password:
-			cmd = ["/usr/bin/smbclient", "-m SMB3", "-g", "-U", username, "-L", hostip, "\\\\IPC\\"]
-		try:
-			p = subprocess.Popen(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, stdin=subprocess.PIPE, text=True)
-			if username and password:
-				p.stdin.write(password + '\n')
-				p.stdin.flush()
-			(out, err) = p.communicate()
-			for line in out.split('\n'):
+
+		for dialect, mountVersion in self.SMB_DIALECTS:
+			if username:
+				cmd = [
+					"/usr/bin/smbclient",
+					"--option=clientminprotocol=%s" % dialect,
+					"-m", dialect,
+					"-g",
+					"-U", username,
+					"-L", hostip,
+				]
+				inputData = password + "\n"
+			else:
+				cmd = [
+					"/usr/bin/smbclient",
+					"--option=clientminprotocol=%s" % dialect,
+					"-m", dialect,
+					"-g",
+					"-N",
+					"-U", "Guest",
+					"-L", hostip,
+				]
+				inputData = None
+
+			try:
+				p = subprocess.Popen(
+					cmd,
+					stderr=subprocess.PIPE,
+					stdout=subprocess.PIPE,
+					stdin=subprocess.PIPE,
+					text=True
+				)
+				out, err = p.communicate(inputData)
+			except OSError as e:
+				print("[Networkbrowser] SMB share scan failed for %s: %s" % (hostip, e))
+				break
+
+			out = out or ""
+			err = err or ""
+			output = out + err
+
+			# A negotiation failure means this exact dialect is unsupported:
+			# step down to the next one.
+			if "protocol negotiation" in output.lower() and "failed" in output.lower():
+				continue
+
+			# No stdout and a failing process normally means that the
+			# connection itself did not come up. Do not fall back to SMB1.
+			if p.returncode and not out.strip():
+				break
+
+			# The server accepted this dialect. Keep the matching mount.cifs
+			# vers= value for the share selected by the user.
+			self.smbVersions[hostip] = mountVersion
+
+			for line in out.splitlines():
 				item = line.split('|')
 				if len(item) == 3 and item[0] == "Disk" and not item[1].endswith("$"):
-					sharelist.append(["smbShare", hostname, hostip, item[1], item[0], item[2]])
-		except OSError as e:
-			print("Running " + str(cmd) + " failed with:" + str(e))
-			pass
+					sharelist.append([
+						"smbShare",
+						hostname,
+						hostip,
+						item[1],
+						item[0],
+						item[2]
+					])
+
+			break
+
 		return sharelist
 
 	def updateHostsList(self):
@@ -778,7 +840,8 @@ class NetworkBrowser(Screen):
 				data['ip'] = selection[2]
 				data['sharename'] = selection[3] + "@" + selection[1]
 				data['sharedir'] = selection[3]
-				data['options'] = "rw,utf8,vers=2.0"
+				smbVersion = self.smbVersions.get(selection[2], self.SMB_FALLBACK_VERSION)
+				data['options'] = "rw,utf8,vers=%s" % smbVersion
 				self.sharecache_file = None
 				self.sharecache_file = '/etc/enigma2/' + selection[1].strip() + '.cache'  # Path to cache directory
 				data['username'] = ""
